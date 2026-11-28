@@ -1,0 +1,15 @@
+{
+  "luci-app-bt-audio": {
+    "description": "Bluetooth Audio management actions",
+    "read": {
+      "file": {
+        "/usr/libexec/bt-audio": [ "exec" ]
+      }
+    },
+    "write": {
+      "file": {
+        "/usr/libexec/bt-audio": [ "exec" ]
+      }
+    }
+  }
+}

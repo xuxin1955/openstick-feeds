@@ -1,0 +1,338 @@
+#!/bin/sh
+
+BT=/usr/bin/bluetoothctl
+[ -x "$BT" ] || BT=$(command -v bluetoothctl 2>/dev/null)
+
+is_mac() {
+	case "$1" in
+		[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]) return 0 ;;
+		*) return 1 ;;
+	esac
+}
+
+need_bt() {
+	[ -n "$BT" ] && [ -x "$BT" ] || { echo "ERROR: bluetoothctl not found"; return 1; }
+	return 0
+}
+
+track_title() {
+	command -v dbus-send >/dev/null 2>&1 || return 1
+	local devs dev p t
+	devs=$(dbus-send --system --print-reply --dest=org.bluez /org/bluez/hci0 \
+		org.freedesktop.DBus.Introspectable.Introspect 2>/dev/null |
+		grep -oE 'node name="dev_[^"]+"' | sed 's/node name="//;s/"$//')
+	[ -n "$devs" ] || return 1
+	for dev in $devs; do
+		for p in "/org/bluez/hci0/$dev/avrcp/player0" \
+		         "/org/bluez/hci0/$dev/avrcp/player1" \
+		         "/org/bluez/hci0/$dev/avrcp/player2"; do
+			t=$(dbus-send --system --print-reply --dest=org.bluez "$p" \
+				org.freedesktop.DBus.Properties.Get \
+				string:org.bluez.MediaPlayer1 string:Track 2>/dev/null |
+				awk '/string "Title"/ { if (getline > 0) { s=$0; sub(/^.*string "/,"",s); sub(/"[[:space:]]*$/,"",s); print s; exit } }')
+			[ -n "$t" ] && { printf '%s' "$t"; return 0; }
+		done
+	done
+	return 1
+}
+
+action="$1"
+shift
+
+case "$action" in
+status)
+	need_bt || exit 1
+	echo "=== controller ==="
+	hciconfig hci0 2>/dev/null | grep -E 'hci0:|UP|DOWN|BD Address' || echo "hci0 not found"
+	echo "=== powered ==="
+	"$BT" show 2>/dev/null | grep -E 'Powered|Discoverable|Pairable|Name|Alias'
+	echo "=== paired devices ==="
+	"$BT" devices Paired 2>/dev/null
+	;;
+
+devices)
+	need_bt || exit 1
+	"$BT" devices 2>/dev/null
+	;;
+
+paired)
+	need_bt || exit 1
+	"$BT" devices Paired 2>/dev/null
+	;;
+
+info)
+	need_bt || exit 1
+	[ -n "$1" ] || { echo "ERROR: missing MAC"; exit 1; }
+	is_mac "$1" || { echo "ERROR: invalid MAC"; exit 1; }
+	"$BT" info "$1" 2>/dev/null
+	;;
+
+scan)
+	need_bt || exit 1
+	timeout 15 "$BT" --timeout 14 scan on 2>/dev/null
+	;;
+
+pair)
+	need_bt || exit 1
+	[ -n "$1" ] || { echo "ERROR: missing MAC"; exit 1; }
+	is_mac "$1" || { echo "ERROR: invalid MAC"; exit 1; }
+	mac="$1"
+	PS=/tmp/bt-audio-pair
+	mkdir -p "$PS"
+	rm -f "$PS/done" "$PS/result" "$PS/pid" 2>/dev/null
+	printf '%s' "$mac" > "$PS/mac"
+	BG='echo $$ > "$3/pid"; "$1" --agent DisplayYesNo pair "$2" >/dev/null 2>&1; pr=$?; if [ "$pr" -eq 0 ]; then "$1" trust "$2" >/dev/null 2>&1; echo success > "$3/result"; else echo fail > "$3/result"; fi; : > "$3/done"'
+	if command -v setsid >/dev/null 2>&1; then
+		setsid sh -c "$BG" sh "$BT" "$mac" "$PS" </dev/null >/dev/null 2>&1 &
+	else
+		nohup sh -c "$BG" sh "$BT" "$mac" "$PS" </dev/null >/dev/null 2>&1 &
+	fi
+	echo "started:$mac"
+	;;
+
+pair_status)
+	PS=/tmp/bt-audio-pair
+	if [ ! -f "$PS/mac" ]; then
+		echo "idle|"
+		exit 0
+	fi
+	mac=$(cat "$PS/mac" 2>/dev/null)
+	if [ -f "$PS/done" ]; then
+		result=$(cat "$PS/result" 2>/dev/null)
+		[ -n "$result" ] || result=success
+		echo "$result|$mac"
+	elif [ -f "$PS/pid" ]; then
+		pid=$(cat "$PS/pid" 2>/dev/null)
+		if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+			echo "running|$mac"
+		else
+			echo "fail|$mac"
+		fi
+	else
+		echo "running|$mac"
+	fi
+	;;
+
+connect)
+	need_bt || exit 1
+	[ -n "$1" ] || { echo "ERROR: missing MAC"; exit 1; }
+	is_mac "$1" || { echo "ERROR: invalid MAC"; exit 1; }
+	"$BT" discoverable on >/dev/null 2>&1
+	"$BT" pairable on >/dev/null 2>&1
+	res=$("$BT" connect "$1" 2>&1)
+	printf '%s\n' "$res"
+	printf '%s\n' "$res" | grep -qi 'br-connection-unknown\|Failed to connect' && echo '提示: 配对密钥不匹配。请在手机上忽略此设备，本页点 Remove 后重新 Pair。'
+	;;
+
+disconnect)
+	need_bt || exit 1
+	[ -n "$1" ] || { echo "ERROR: missing MAC"; exit 1; }
+	is_mac "$1" || { echo "ERROR: invalid MAC"; exit 1; }
+	"$BT" disconnect "$1" 2>&1
+	;;
+
+remove)
+	need_bt || exit 1
+	[ -n "$1" ] || { echo "ERROR: missing MAC"; exit 1; }
+	is_mac "$1" || { echo "ERROR: invalid MAC"; exit 1; }
+	"$BT" disconnect "$1" 2>&1
+	"$BT" remove "$1" 2>&1
+	;;
+
+power)
+	need_bt || exit 1
+	case "$1" in
+		on)
+			"$BT" power on 2>&1
+			"$BT" discoverable on >/dev/null 2>&1
+			"$BT" pairable on >/dev/null 2>&1
+			;;
+		off) "$BT" power off 2>&1 ;;
+		*) echo "ERROR: power expects on|off"; exit 1 ;;
+	esac
+	;;
+
+audio)
+	echo "=== sinks ==="
+	pactl list short sinks 2>/dev/null || echo "pactl not available"
+	echo "=== sources ==="
+	pactl list short sources 2>/dev/null || echo "pactl not available"
+	echo "=== default sink ==="
+	pactl get-default-sink 2>/dev/null || echo "unknown"
+	;;
+
+volume)
+	[ -n "$1" ] || { echo "ERROR: missing volume"; exit 1; }
+	case "$1" in
+		''|*[!0-9]*) echo "ERROR: volume must be 0-100"; exit 1 ;;
+	esac
+	[ "$1" -le 100 ] || { echo "ERROR: volume must be 0-100"; exit 1; }
+	vol="$1%"
+	done_any=0
+	for s in $(pactl list short sources 2>/dev/null | grep -i 'a2dp_source' | cut -f2); do
+		if pactl set-source-volume "$s" "$vol" 2>/dev/null; then
+			echo "volume=$vol -> source: $s"
+			done_any=1
+		fi
+	done
+	for k in $(pactl list short sinks 2>/dev/null | grep -i 'a2dp_sink' | cut -f2); do
+		if pactl set-sink-volume "$k" "$vol" 2>/dev/null; then
+			echo "volume=$vol -> sink: $k"
+			done_any=1
+		fi
+	done
+	if [ "$done_any" -eq 0 ]; then
+		pactl set-sink-volume @DEFAULT_SINK@ "$vol" 2>&1 && echo "volume=$vol -> default sink"
+	fi
+	;;
+
+volume_get)
+	target=""
+	for s in $(pactl list short sources 2>/dev/null | grep -i 'a2dp_source' | cut -f2); do target="$s"; break; done
+	if [ -n "$target" ]; then
+		line=$(pactl get-source-volume "$target" 2>/dev/null | head -1)
+		mute=$(pactl get-source-mute "$target" 2>/dev/null | head -1)
+	else
+		for k in $(pactl list short sinks 2>/dev/null | grep -i 'a2dp_sink' | cut -f2); do target="$k"; break; done
+		[ -n "$target" ] || target=@DEFAULT_SINK@
+		line=$(pactl get-sink-volume "$target" 2>/dev/null | head -1)
+		mute=$(pactl get-sink-mute "$target" 2>/dev/null | head -1)
+	fi
+	pct=$(printf '%s' "$line" | grep -oE '[0-9]+%' | head -1 | tr -d '%')
+	[ -n "$pct" ] || pct=0
+	case "$mute" in *yes*) echo "MUTE $pct" ;; *) echo "$pct" ;; esac
+	;;
+
+mute)
+	case "$1" in
+		on|off) ;;
+		*) echo "ERROR: mute expects on|off"; exit 1 ;;
+	esac
+	[ "$1" = on ] && mv=1 || mv=0
+	done_any=0
+	for s in $(pactl list short sources 2>/dev/null | grep -i 'a2dp_source' | cut -f2); do
+		pactl set-source-mute "$s" "$mv" 2>/dev/null && { echo "mute=$1 -> source: $s"; done_any=1; }
+	done
+	for k in $(pactl list short sinks 2>/dev/null | grep -i 'a2dp_sink' | cut -f2); do
+		pactl set-sink-mute "$k" "$mv" 2>/dev/null && { echo "mute=$1 -> sink: $k"; done_any=1; }
+	done
+	if [ "$done_any" -eq 0 ]; then
+		pactl set-sink-mute @DEFAULT_SINK@ "$mv" 2>&1 && echo "mute=$1 -> default sink"
+	fi
+	;;
+
+record)
+	secs="$1"
+	[ -n "$secs" ] || { echo "ERROR: missing seconds"; exit 1; }
+	case "$secs" in ''|*[!0-9]*) echo "ERROR: seconds must be integer"; exit 1 ;; esac
+	[ "$secs" -ge 1 ] && [ "$secs" -le 3600 ] || { echo "ERROR: seconds out of range 1-3600"; exit 1; }
+	src=$(pactl list short sources 2>/dev/null | grep -i 'a2dp_source' | head -1 | cut -f2)
+	[ -n "$src" ] || { echo "ERROR: no a2dp source found"; exit 1; }
+
+	ST=/tmp/bt-audio-rec
+	mkdir -p "$ST" 2>/dev/null
+	if [ -f "$ST/pid" ]; then
+		oldpid=$(cat "$ST/pid" 2>/dev/null)
+		if [ -n "$oldpid" ] && kill -0 "$oldpid" 2>/dev/null; then
+			echo "ERROR: recording already in progress: $(cat "$ST/out" 2>/dev/null)"
+			exit 1
+		fi
+	fi
+
+	clean_name() {
+		printf '%s' "$1" | sed -e 's/[\/\\:*?"<>|]//g' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | cut -c1-80
+	}
+
+	base=""
+	custom="$2"
+	if [ -n "$custom" ]; then
+		base=$(clean_name "$custom")
+	fi
+	if [ -z "$base" ]; then
+		title=$(track_title)
+		if [ -n "$title" ]; then
+			base=$(clean_name "$title")
+		fi
+	fi
+	if [ -n "$base" ]; then
+		out="/root/${base}.wav"
+		if [ -f "$out" ]; then
+			sz=$(wc -c < "$out" 2>/dev/null | tr -d ' ')
+			if [ -z "$sz" ] || [ "$sz" -ge 1000 ]; then
+				n=2
+				while [ -e "$out" ]; do out="/root/${base}-${n}.wav"; n=$((n+1)); done
+			fi
+		fi
+	else
+		out="/root/rec-$(date +%Y%m%d-%H%M%S).wav"
+		[ -e "$out" ] && out="/root/rec-$(date +%Y%m%d-%H%M%S)-$$.wav"
+	fi
+
+	rm -f "$ST/done" "$ST/pid" "$ST/result" 2>/dev/null
+	printf '%s' "$out" > "$ST/out"
+	printf '%s' "$secs" > "$ST/secs"
+	BG='echo $$ > "$4/pid"; timeout "$1" parec --device="$2" --format=s16le --rate=44100 --channels=2 --file-format=wav "$3" >/dev/null 2>&1; sz=$(wc -c < "$3" 2>/dev/null); if [ "${sz:-0}" -lt 1000 ]; then rm -f "$3"; echo failed > "$4/result"; else echo done > "$4/result"; fi; : > "$4/done"'
+	if command -v setsid >/dev/null 2>&1; then
+		setsid sh -c "$BG" sh "$secs" "$src" "$out" "$ST" </dev/null >/dev/null 2>&1 &
+	else
+		nohup sh -c "$BG" sh "$secs" "$src" "$out" "$ST" </dev/null >/dev/null 2>&1 &
+	fi
+	echo "started:${out##*/}"
+	;;
+
+record_status)
+	ST=/tmp/bt-audio-rec
+	if [ ! -f "$ST/out" ]; then
+		echo "idle||0|0"
+		exit 0
+	fi
+	out=$(cat "$ST/out" 2>/dev/null)
+	secs=$(cat "$ST/secs" 2>/dev/null)
+	[ -n "$secs" ] || secs=0
+	size=0
+	[ -f "$out" ] && size=$(wc -c < "$out" 2>/dev/null | tr -d ' ')
+	if [ -f "$ST/done" ]; then
+		result=$(cat "$ST/result" 2>/dev/null)
+		[ -n "$result" ] || result=done
+		echo "$result|$out|$size|$secs"
+	elif [ -f "$ST/pid" ]; then
+		pid=$(cat "$ST/pid" 2>/dev/null)
+		if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+			echo "running|$out|$size|$secs"
+		else
+			echo "stale|$out|$size|$secs"
+		fi
+	else
+		echo "running|$out|$size|$secs"
+	fi
+	;;
+
+play)
+	[ -n "$1" ] || { echo "ERROR: missing path"; exit 1; }
+	case "$1" in
+		/root/*.wav) ;;
+		*) echo "ERROR: path must be /root/*.wav"; exit 1 ;;
+	esac
+	[ -f "$1" ] || { echo "ERROR: file not found"; exit 1; }
+	sink=$(pactl list short sinks 2>/dev/null | grep -i 'a2dp_sink' | head -1 | cut -f2)
+	if [ -n "$sink" ]; then
+		paplay --device="$sink" "$1" 2>&1
+	else
+		paplay "$1" 2>&1
+	fi
+	;;
+
+recordings)
+	for f in /root/*.wav; do
+		[ -f "$f" ] || continue
+		sz=$(wc -c < "$f" 2>/dev/null | tr -d ' ')
+		[ -n "$sz" ] && [ "$sz" -lt 1000 ] && continue
+		printf '%s\n' "${f##*/}"
+	done
+	;;
+
+*)
+	echo "ERROR: unknown action: $action"
+	exit 1
+	;;
+esac

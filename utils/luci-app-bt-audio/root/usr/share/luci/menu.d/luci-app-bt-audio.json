@@ -1,0 +1,15 @@
+{
+  "admin/network/bt-audio": {
+    "title": "Bluetooth Audio",
+    "order": 22,
+    "action": {
+      "type": "view",
+      "path": "bt-audio/status"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-bt-audio"
+      ]
+    }
+  }
+}

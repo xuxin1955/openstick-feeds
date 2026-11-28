@@ -1,0 +1,131 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: zh_CN\n"
+
+msgid "Bluetooth Audio"
+msgstr "蓝牙音频"
+
+msgid "Controller Status"
+msgstr "控制器状态"
+
+msgid "Refresh"
+msgstr "刷新"
+
+msgid "Power On"
+msgstr "开启蓝牙"
+
+msgid "Power Off"
+msgstr "关闭蓝牙"
+
+msgid "Pair / Connect Device"
+msgstr "配对 / 连接设备"
+
+msgid "Scan (15s)"
+msgstr "扫描（15秒）"
+
+msgid "Pair + Trust"
+msgstr "配对并信任"
+
+msgid "Pair"
+msgstr "配对"
+
+msgid "Connect"
+msgstr "连接"
+
+msgid "Disconnect"
+msgstr "断开"
+
+msgid "Remove"
+msgstr "删除配对"
+
+msgid "Pair/Connect actions use the MAC entered above."
+msgstr "配对/连接操作使用上方输入的 MAC 地址。"
+
+msgid "Paired Devices"
+msgstr "已配对设备"
+
+msgid "Known Devices"
+msgstr "已知设备"
+
+msgid "Refresh List"
+msgstr "刷新列表"
+
+msgid "No known devices yet. Click Scan to discover nearby devices."
+msgstr "暂无已知设备，点击「扫描」发现附近设备。"
+
+msgid "Manual MAC (fallback): "
+msgstr "手动输入 MAC（备用）："
+
+msgid "A2DP Audio"
+msgstr "A2DP 音频"
+
+msgid "Volume (0-100): "
+msgstr "音量（0-100）："
+
+msgid "Set"
+msgstr "设置"
+
+msgid "Mute"
+msgstr "静音"
+
+msgid "Unmute"
+msgstr "取消静音"
+
+msgid "Refresh Audio"
+msgstr "刷新音频"
+
+msgid "A2DP Recording"
+msgstr "A2DP 录音"
+
+msgid "Seconds: "
+msgstr "秒数："
+
+msgid "Start Recording"
+msgstr "开始录音"
+
+msgid "Saved to /root/rec-<seconds>s.wav. Requires a connected A2DP source (phone streaming)."
+msgstr "保存到 /root/rec-<秒数>s.wav。需要已连接的 A2DP 音源（手机正在推流）。"
+
+msgid "Refresh Files"
+msgstr "刷新文件"
+
+msgid "Working..."
+msgstr "处理中..."
+
+msgid "Scanning..."
+msgstr "扫描中..."
+
+msgid "Recording..."
+msgstr "录音中..."
+
+msgid "remaining"
+msgstr "剩余"
+
+msgid "Done"
+msgstr "完成"
+
+msgid "Record failed"
+msgstr "录音失败"
+
+msgid "No audio captured - is the phone playing?"
+msgstr "未捕获到音频，手机是否正在播放？"
+
+msgid "留空=用歌名/时间戳"
+msgstr "留空=用歌名/时间戳"
+
+msgid "Auto refresh (3s)"
+msgstr "自动刷新（3秒）"
+
+msgid "Pairing..."
+msgstr "配对中..."
+
+msgid "Paired"
+msgstr "已配对"
+
+msgid "Pair failed"
+msgstr "配对失败"
+
+msgid "Enter MAC first"
+msgstr "请先输入 MAC"
