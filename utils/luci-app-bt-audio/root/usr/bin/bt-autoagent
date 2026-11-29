@@ -1,0 +1,10 @@
+#!/bin/sh
+BT=/usr/bin/bluetoothctl
+[ -x "$BT" ] || BT=$(command -v bluetoothctl)
+F=/tmp/bt-autoagent.in
+rm -f "$F"
+mkfifo "$F"
+( sleep 86400 ) > "$F" &
+W=$!
+trap 'kill $W 2>/dev/null; rm -f "$F"' EXIT INT TERM
+"$BT" --agent NoInputNoOutput < "$F"

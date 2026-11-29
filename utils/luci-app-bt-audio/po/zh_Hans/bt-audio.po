@@ -129,3 +129,51 @@ msgstr "配对失败"
 
 msgid "Enter MAC first"
 msgstr "请先输入 MAC"
+
+msgid "No audio files in /root"
+msgstr "/root 下暂无音频文件"
+
+msgid "Click to play"
+msgstr "点击播放"
+
+msgid "Click to stop"
+msgstr "点击停止"
+
+msgid "Playing..."
+msgstr "正在播放..."
+
+msgid "Playing"
+msgstr "正在播放"
+
+msgid "Finished"
+msgstr "播放完成"
+
+msgid "Play failed"
+msgstr "播放失败"
+
+msgid "Idle"
+msgstr "空闲"
+
+msgid "Click a file above to play"
+msgstr "点击上方文件即可播放"
+
+msgid "Click a file to play, click again to stop. Requires a connected A2DP sink."
+msgstr "点击文件播放，再点一次停止。需已连接 A2DP 输出设备（音箱）。"
+
+msgid "Converting"
+msgstr "转码中"
+
+msgid "Prev"
+msgstr "上一首"
+
+msgid "Next"
+msgstr "下一首"
+
+msgid "Pause"
+msgstr "暂停"
+
+msgid "Resume"
+msgstr "继续"
+
+msgid "Paused"
+msgstr "已暂停"

@@ -310,20 +310,123 @@ record_status)
 play)
 	[ -n "$1" ] || { echo "ERROR: missing path"; exit 1; }
 	case "$1" in
-		/root/*.wav) ;;
-		*) echo "ERROR: path must be /root/*.wav"; exit 1 ;;
+		/root/*) ;;
+		*) echo "ERROR: path must be under /root"; exit 1 ;;
 	esac
 	[ -f "$1" ] || { echo "ERROR: file not found"; exit 1; }
+	ext=${1##*.}
+	ext=$(printf '%s' "$ext" | tr 'A-Z' 'a-z')
+	case "$ext" in
+		wav) ;;
+		mp3|m4a|aac|flac|ogg|oga|opus|wma)
+			command -v ffmpeg >/dev/null 2>&1 || { echo "ERROR: $ext needs ffmpeg"; exit 1; }
+			;;
+		*) echo "ERROR: unsupported format: $ext"; exit 1 ;;
+	esac
+	PL=/tmp/bt-audio-play
+	mkdir -p "$PL" 2>/dev/null
+	oldpid=$(cat "$PL/pid" 2>/dev/null)
+	if [ -n "$oldpid" ] && kill -0 "$oldpid" 2>/dev/null; then
+		kill -CONT "-$oldpid" 2>/dev/null || kill -CONT "$oldpid" 2>/dev/null
+		kill -TERM "-$oldpid" 2>/dev/null || kill "$oldpid" 2>/dev/null
+		sleep 1
+	fi
+	rm -f "$PL/done" "$PL/pid" "$PL/result" "$PL/log" "$PL/paused" "$PL/pause_acc" 2>/dev/null
 	sink=$(pactl list short sinks 2>/dev/null | grep -i 'a2dp_sink' | head -1 | cut -f2)
-	if [ -n "$sink" ]; then
-		paplay --device="$sink" "$1" 2>&1
+	dur=$(ffmpeg -i "$1" 2>&1 | awk -F'[:,]' '/Duration:/{gsub(/ /,"",$2);gsub(/ /,"",$3);gsub(/ /,"",$4);printf "%d",$2*3600+$3*60+$4;exit}')
+	[ -n "$dur" ] || dur=0
+	size=$((dur * 176400))
+	printf '%s' "$1" > "$PL/path"
+	printf '%s' "$size" > "$PL/size"
+	printf '%s' "$(date +%s)" > "$PL/start"
+	printf '%s' 'playing' > "$PL/stage"
+	BG='echo $$ > "$3/pid"; src="$1"; snk="$2"; pl="$3"; if [ -n "$snk" ]; then ffmpeg -v error -nostdin -i "$src" -f s16le -acodec pcm_s16le -ar 44100 -ac 2 - 2>>"$pl/log" | paplay --raw --device="$snk" --format=s16le --rate=44100 --channels=2 >>"$pl/log" 2>&1; else ffmpeg -v error -nostdin -i "$src" -f s16le -acodec pcm_s16le -ar 44100 -ac 2 - 2>>"$pl/log" | paplay --raw --format=s16le --rate=44100 --channels=2 >>"$pl/log" 2>&1; fi; pr=$?; if [ "$pr" -eq 0 ]; then echo done > "$pl/result"; else echo failed > "$pl/result"; fi; : > "$pl/done"'
+	if command -v setsid >/dev/null 2>&1; then
+		setsid sh -c "$BG" sh "$1" "$sink" "$PL" </dev/null >/dev/null 2>&1 &
 	else
-		paplay "$1" 2>&1
+		nohup sh -c "$BG" sh "$1" "$sink" "$PL" </dev/null >/dev/null 2>&1 &
+	fi
+	echo "playing:${1##*/}"
+	;;
+
+play_stop)
+	PL=/tmp/bt-audio-play
+	pid=$(cat "$PL/pid" 2>/dev/null)
+	if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+		kill -CONT "-$pid" 2>/dev/null || kill -CONT "$pid" 2>/dev/null
+		kill -TERM "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null
+		rm -f "$PL/pid" 2>/dev/null
+		echo stopped
+	else
+		echo idle
+	fi
+	;;
+
+pause)
+	PL=/tmp/bt-audio-play
+	pid=$(cat "$PL/pid" 2>/dev/null)
+	if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
+		echo "ERROR: not playing"
+		exit 1
+	fi
+	if [ -f "$PL/paused" ]; then
+		pm=$(cat "$PL/paused" 2>/dev/null); [ -n "$pm" ] || pm=0
+		now=$(date +%s)
+		acc=$(cat "$PL/pause_acc" 2>/dev/null); [ -n "$acc" ] || acc=0
+		printf '%s' "$((acc + now - pm))" > "$PL/pause_acc"
+		rm -f "$PL/paused"
+		kill -CONT "-$pid" 2>/dev/null || kill -CONT "$pid" 2>/dev/null
+		echo "resumed|${pm:-0}"
+	else
+		printf '%s' "$(date +%s)" > "$PL/paused"
+		kill -STOP "-$pid" 2>/dev/null || kill -STOP "$pid" 2>/dev/null
+		echo "paused|$(cat "$PL/pause_acc" 2>/dev/null || echo 0)"
+	fi
+	;;
+
+play_status)
+	PL=/tmp/bt-audio-play
+	if [ ! -f "$PL/path" ]; then
+		echo "idle||0|0"
+		exit 0
+	fi
+	path=$(cat "$PL/path" 2>/dev/null)
+	name=${path##*/}
+	size=$(cat "$PL/size" 2>/dev/null)
+	[ -n "$size" ] || size=0
+	stage=$(cat "$PL/stage" 2>/dev/null)
+	start=$(cat "$PL/start" 2>/dev/null)
+	[ -n "$start" ] || start=$(date +%s)
+	if [ -f "$PL/done" ]; then
+		result=$(cat "$PL/result" 2>/dev/null)
+		[ -n "$result" ] || result=done
+		echo "$result|$name|$size|$size"
+	elif [ -f "$PL/pid" ]; then
+		pid=$(cat "$PL/pid" 2>/dev/null)
+		if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+			now=$(date +%s)
+			acc=$(cat "$PL/pause_acc" 2>/dev/null); [ -n "$acc" ] || acc=0
+			if [ -f "$PL/paused" ]; then
+				pm=$(cat "$PL/paused" 2>/dev/null); [ -n "$pm" ] || pm=$now
+				acc=$((acc + now - pm))
+				state=paused
+			else
+				state=playing
+			fi
+			pos=$(( (now - start - acc) * 176400 ))
+			[ "$pos" -le "$size" ] || pos=$size
+			[ "$pos" -ge 0 ] || pos=0
+			echo "$state|$name|$size|$pos"
+		else
+			echo "stale|$name|$size|0"
+		fi
+	else
+		echo "idle||0|0"
 	fi
 	;;
 
 recordings)
-	for f in /root/*.wav; do
+	for f in /root/*.wav /root/*.mp3 /root/*.m4a /root/*.aac /root/*.flac /root/*.ogg /root/*.oga /root/*.opus /root/*.wma; do
 		[ -f "$f" ] || continue
 		sz=$(wc -c < "$f" 2>/dev/null | tr -d ' ')
 		[ -n "$sz" ] && [ "$sz" -lt 1000 ] && continue

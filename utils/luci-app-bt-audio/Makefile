@@ -5,6 +5,7 @@ PKG_VERSION:=1.0.0
 PKG_RELEASE:=1
 PKG_LICENSE:=GPL-3.0
 PKG_MAINTAINER:=local
+PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)
 PKG_BUILD_DEPENDS:=luci-base/host
 
 include $(INCLUDE_DIR)/package.mk
@@ -14,7 +15,7 @@ define Package/luci-app-bt-audio
   CATEGORY:=LuCI
   SUBMENU:=3. Applications
   TITLE:=Bluetooth Audio (A2DP) manager
-  DEPENDS:=+luci-base +bluez-daemon +bluez-utils-btmon +pulseaudio-tools +pulseaudio-daemon-avahi
+  DEPENDS:=+luci-base +bluez-daemon +bluez-utils-btmon +pulseaudio-tools +pulseaudio-daemon-avahi +ffmpeg
   PKGARCH:=all
 endef
 
@@ -23,13 +24,26 @@ define Package/luci-app-bt-audio/description
   scan / pair / connect devices, A2DP playback and recording.
 endef
 
-define Build/Compile
+define Build/Prepare
+	mkdir -p $(PKG_BUILD_DIR)
 	po2lmo ./po/zh_Hans/bt-audio.po $(PKG_BUILD_DIR)/bt-audio.zh-cn.lmo
+endef
+
+define Build/Configure
+endef
+
+define Build/Compile
 endef
 
 define Package/luci-app-bt-audio/install
 	$(INSTALL_DIR) $(1)/usr/libexec
 	$(INSTALL_BIN) ./root/usr/libexec/bt-audio $(1)/usr/libexec/bt-audio
+
+	$(INSTALL_DIR) $(1)/usr/bin
+	$(INSTALL_BIN) ./root/usr/bin/bt-autoagent $(1)/usr/bin/bt-autoagent
+
+	$(INSTALL_DIR) $(1)/etc/init.d
+	$(INSTALL_BIN) ./root/etc/init.d/bt-autoagent $(1)/etc/init.d/bt-autoagent
 
 	$(INSTALL_DIR) $(1)/usr/share/luci/menu.d
 	$(INSTALL_DATA) ./root/usr/share/luci/menu.d/luci-app-bt-audio.json $(1)/usr/share/luci/menu.d/luci-app-bt-audio.json
@@ -53,6 +67,8 @@ endef
 define Package/luci-app-bt-audio/postinst
 #!/bin/sh
 if [ -z "$${IPKG_INSTROOT}" ]; then
+	/etc/init.d/bt-autoagent enable 2>/dev/null
+	/etc/init.d/bt-autoagent start 2>/dev/null
 	rm -f /tmp/luci-indexcache.*
 	rm -rf /tmp/luci-modulecache/
 	/etc/init.d/rpcd reload 2>/dev/null
