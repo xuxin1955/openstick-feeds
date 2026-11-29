@@ -15,7 +15,7 @@ define Package/luci-app-bt-audio
   CATEGORY:=LuCI
   SUBMENU:=3. Applications
   TITLE:=Bluetooth Audio (A2DP) manager
-  DEPENDS:=+luci-base +bluez-daemon +bluez-utils-btmon +pulseaudio-tools +pulseaudio-daemon-avahi +ffmpeg
+  DEPENDS:=+luci-base +bluez-daemon +bluez-utils-btmon +pulseaudio-tools +pulseaudio-daemon-avahi +video-support +ffmpeg
   PKGARCH:=all
 endef
 
