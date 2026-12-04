@@ -1,3 +1,4 @@
 #!/bin/sh
 /etc/init.d/pulseaudio enable
+sed -i 's/^#*AutoEnable.*/AutoEnable=false/' /etc/bluetooth/main.conf
 exit 0
