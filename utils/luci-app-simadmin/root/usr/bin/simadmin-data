@@ -247,6 +247,10 @@ case "$1" in
 esac
 
 while :; do
+	if ! /usr/bin/simadmin-simstate; then
+		sleep 60
+		continue
+	fi
 	run_once
 	sleep "$INTERVAL"
 done

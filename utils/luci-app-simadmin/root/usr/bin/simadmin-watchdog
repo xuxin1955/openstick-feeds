@@ -36,6 +36,11 @@ rebind() {
 fail=0
 
 while true; do
+	if ! /usr/bin/simadmin-simstate; then
+		fail=0
+		sleep 60
+		continue
+	fi
 	if modem_ok; then
 		if [ "$fail" -gt 0 ]; then
 			log "modem back"

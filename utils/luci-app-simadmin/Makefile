@@ -29,15 +29,19 @@ define Package/luci-app-simadmin/install
 	$(INSTALL_BIN) ./root/etc/init.d/simadmin-watchdog $(1)/etc/init.d/simadmin-watchdog
 	$(INSTALL_BIN) ./root/etc/init.d/simadmin-imsd $(1)/etc/init.d/simadmin-imsd
 	$(INSTALL_BIN) ./root/etc/init.d/simadmin-data $(1)/etc/init.d/simadmin-data
+	$(INSTALL_BIN) ./root/etc/init.d/simadmin-nosim $(1)/etc/init.d/simadmin-nosim
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(INSTALL_BIN) ./root/etc/uci-defaults/99-simadmin $(1)/etc/uci-defaults/99-simadmin
 	$(INSTALL_BIN) ./root/etc/uci-defaults/98-simadmin-menu $(1)/etc/uci-defaults/98-simadmin-menu
+	$(INSTALL_BIN) ./root/etc/uci-defaults/99-simadmin-nosim-enable $(1)/etc/uci-defaults/99-simadmin-nosim-enable
 	$(INSTALL_DIR) $(1)/usr/bin
 	$(INSTALL_BIN) ./root/usr/bin/systemctl $(1)/usr/bin/systemctl
 	$(INSTALL_BIN) ./root/usr/bin/nmcli $(1)/usr/bin/nmcli
 	$(INSTALL_BIN) ./root/usr/bin/simadmin-watchdog $(1)/usr/bin/simadmin-watchdog
 	$(INSTALL_BIN) ./root/usr/bin/simadmin-imsd $(1)/usr/bin/simadmin-imsd
 	$(INSTALL_BIN) ./root/usr/bin/simadmin-data $(1)/usr/bin/simadmin-data
+	$(INSTALL_BIN) ./root/usr/bin/simadmin-nosim $(1)/usr/bin/simadmin-nosim
+	$(INSTALL_BIN) ./root/usr/bin/simadmin-simstate $(1)/usr/bin/simadmin-simstate
 	$(INSTALL_DIR) $(1)/usr/sbin
 	$(INSTALL_BIN) ./root/usr/sbin/udevadm $(1)/usr/sbin/udevadm
 	$(INSTALL_DIR) $(1)/usr/libexec/simadmin

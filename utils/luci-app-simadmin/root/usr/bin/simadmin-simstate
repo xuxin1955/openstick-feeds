@@ -1,0 +1,35 @@
+#!/bin/sh
+# exit 0 = SIM present, 1 = no SIM / unknown.
+# 20s cache shared by all simadmin helpers to avoid extra mmcli calls.
+
+C=/var/run/simadmin-simstate
+now=$(date +%s)
+
+if [ -f "$C" ]; then
+	read -r t v < "$C" 2>/dev/null
+	if [ -n "$t" ] && [ $((now - t)) -lt 20 ]; then
+		[ "$v" = "1" ]
+		exit $?
+	fi
+fi
+
+sim=""
+if command -v mmcli >/dev/null 2>&1; then
+	# key-value output: stable, no table formatting to parse
+	sim=$(mmcli -m any --output-keyvalue 2>/dev/null | sed -n 's/^modem\.generic\.sim *: *//p' | head -n 1)
+	# fallback for mmcli builds without --output-keyvalue
+	if [ -z "$sim" ] || [ "$sim" = "--" ]; then
+		sim=$(mmcli -m any 2>/dev/null | sed -n 's/^.*primary sim path: *//p' | head -n 1)
+	fi
+fi
+
+case "$sim" in
+*/SIM/*)
+	printf '%s 1\n' "$now" > "$C.tmp" && mv -f "$C.tmp" "$C"
+	exit 0
+	;;
+*)
+	printf '%s 0\n' "$now" > "$C.tmp" && mv -f "$C.tmp" "$C"
+	exit 1
+	;;
+esac

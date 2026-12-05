@@ -16,6 +16,13 @@ tries=0
 
 while true; do
 	sleep "$INTERVAL"
+
+	if ! /usr/bin/simadmin-simstate; then
+		since=0
+		mark=$(logread 2>/dev/null | wc -l)
+		continue
+	fi
+
 	since=$((since + INTERVAL))
 
 	if ! mmcli -L 2>/dev/null | grep -q Modem; then
