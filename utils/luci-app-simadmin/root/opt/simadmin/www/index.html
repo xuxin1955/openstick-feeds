@@ -28,8 +28,10 @@
     </script>
     <script>
       try {
-        if (!localStorage.getItem('theme-mode'))
+        if (!localStorage.getItem('theme-mode-init')) {
           localStorage.setItem('theme-mode', 'dark');
+          localStorage.setItem('theme-mode-init', '1');
+        }
       } catch (e) {}
     </script>
     <script type="module" crossorigin src="/assets/index-8WaVh6RS.js?v=8"></script>
