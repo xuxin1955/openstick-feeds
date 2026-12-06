@@ -1,0 +1,14 @@
+{
+	"luci-app-cputemp": {
+		"description": "Grant access to CPU thermal control",
+		"read": {
+			"uci": ["cputemp"],
+			"file": {
+				"/tmp/cputemp.status": ["read"]
+			}
+		},
+		"write": {
+			"uci": ["cputemp"]
+		}
+	}
+}

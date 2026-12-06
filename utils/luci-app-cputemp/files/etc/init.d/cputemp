@@ -1,0 +1,17 @@
+#!/bin/sh /etc/rc.common
+START=95
+
+start() {
+	/usr/sbin/cputempd >/dev/null 2>&1 &
+}
+
+stop() {
+	killall cputempd 2>/dev/null
+	rm -f /tmp/cputemp.state
+}
+
+restart() {
+	stop
+	sleep 1
+	start
+}

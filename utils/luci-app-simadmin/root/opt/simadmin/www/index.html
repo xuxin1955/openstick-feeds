@@ -26,6 +26,12 @@
         };
       })();
     </script>
+    <script>
+      try {
+        if (!localStorage.getItem('theme-mode'))
+          localStorage.setItem('theme-mode', 'dark');
+      } catch (e) {}
+    </script>
     <script type="module" crossorigin src="/assets/index-8WaVh6RS.js?v=8"></script>
     <link rel="modulepreload" crossorigin href="/assets/vendor-react-CYq3-Frw.js?v=8">
     <link rel="modulepreload" crossorigin href="/assets/vendor-mui-C-QkqcHW.js?v=8">

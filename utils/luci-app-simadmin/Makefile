@@ -32,7 +32,6 @@ define Package/luci-app-simadmin/install
 	$(INSTALL_BIN) ./root/etc/init.d/simadmin-nosim $(1)/etc/init.d/simadmin-nosim
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(INSTALL_BIN) ./root/etc/uci-defaults/99-simadmin $(1)/etc/uci-defaults/99-simadmin
-	$(INSTALL_BIN) ./root/etc/uci-defaults/98-simadmin-menu $(1)/etc/uci-defaults/98-simadmin-menu
 	$(INSTALL_BIN) ./root/etc/uci-defaults/99-simadmin-nosim-enable $(1)/etc/uci-defaults/99-simadmin-nosim-enable
 	$(INSTALL_DIR) $(1)/usr/bin
 	$(INSTALL_BIN) ./root/usr/bin/systemctl $(1)/usr/bin/systemctl
@@ -46,10 +45,8 @@ define Package/luci-app-simadmin/install
 	$(INSTALL_BIN) ./root/usr/sbin/udevadm $(1)/usr/sbin/udevadm
 	$(INSTALL_DIR) $(1)/usr/libexec/simadmin
 	$(INSTALL_BIN) ./root/usr/libexec/simadmin/qmicli-wrap $(1)/usr/libexec/simadmin/qmicli-wrap
-	$(INSTALL_DIR) $(1)/usr/share/luci/menu.d
-	$(INSTALL_DATA) ./root/usr/share/luci/menu.d/luci-app-simadmin.json $(1)/usr/share/luci/menu.d/luci-app-simadmin.json
-	$(INSTALL_DIR) $(1)/www/luci-static/resources/view/simadmin
-	$(INSTALL_DATA) ./htdocs/luci-static/resources/view/simadmin/overview.js $(1)/www/luci-static/resources/view/simadmin/overview.js
+	$(INSTALL_DIR) $(1)/www/luci-static/resources/view/status/include
+	$(INSTALL_DATA) ./htdocs/luci-static/resources/view/status/include/12_simadmin.js $(1)/www/luci-static/resources/view/status/include/12_simadmin.js
 endef
 
 define Package/luci-app-simadmin/postinst

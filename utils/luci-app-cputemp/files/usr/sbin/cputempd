@@ -1,0 +1,105 @@
+#!/bin/sh
+
+CFG=/etc/config/cputemp
+STATE=/tmp/cputemp.state
+
+log() { logger -t cputempd "$*"; }
+
+uci_get() { uci -q get "$1" 2>/dev/null; }
+
+enabled=$(uci_get cputemp.main.enabled);    enabled=${enabled:-1}
+interval=$(uci_get cputemp.main.interval);  interval=${interval:-5}
+hyst=$(uci_get cputemp.main.hysteresis);    hyst=${hyst:-3}
+f_normal=$(uci_get cputemp.main.freq_normal); f_normal=${f_normal:-1401600}
+f1=$(uci_get cputemp.main.freq_l1); f1=${f1:-1209600}
+f2=$(uci_get cputemp.main.freq_l2); f2=${f2:-998400}
+f3=$(uci_get cputemp.main.freq_l3); f3=${f3:-800000}
+f4=$(uci_get cputemp.main.freq_l4); f4=${f4:-400000}
+t1=$(uci_get cputemp.main.temp_l1); t1=${t1:-56}
+t2=$(uci_get cputemp.main.temp_l2); t2=${t2:-64}
+t3=$(uci_get cputemp.main.temp_l3); t3=${t3:-72}
+t4=$(uci_get cputemp.main.temp_l4); t4=${t4:-80}
+zones=$(uci_get cputemp.main.zones); zones=${zones:-}
+
+[ "$enabled" = "1" ] || { log "disabled, exit"; exit 0; }
+
+VPATH=/sys/devices/system/cpu/cpufreq/policy0
+[ -f "$VPATH/scaling_max_freq" ] || VPATH=$(echo /sys/devices/system/cpu/cpufreq/policy* | awk '{print $1}')
+[ -f "$VPATH/scaling_max_freq" ] || { log "no cpufreq sysfs, exit"; exit 1; }
+
+ZONE_LIST=""
+if [ -n "$zones" ]; then
+    for z in $zones; do
+        [ -f "$z/temp" ] && ZONE_LIST="$ZONE_LIST $z"
+    done
+fi
+if [ -z "$ZONE_LIST" ]; then
+    for z in /sys/class/thermal/thermal_zone*; do
+        [ -f "$z/temp" ] || continue
+        ttype=$(cat "$z/type" 2>/dev/null)
+        case "$ttype" in
+            *cpu*|*CPU*|*msm*|*TSENS*|*tsens*|*soc*) ZONE_LIST="$ZONE_LIST $z" ;;
+        esac
+    done
+fi
+[ -z "$ZONE_LIST" ] && ZONE_LIST=$(echo /sys/class/thermal/thermal_zone* | tr ' ' '\n' | head -1)
+[ -z "$ZONE_LIST" ] && { log "no thermal zone, exit"; exit 1; }
+log "zones:$ZONE_LIST policy:$VPATH"
+
+read_temp() {
+    max=0
+    for z in $ZONE_LIST; do
+        v=$(cat "$z/temp" 2>/dev/null) || continue
+        [ "$v" -gt "$max" ] 2>/dev/null && max=$v
+    done
+    echo $((max / 1000))
+}
+
+cur=0
+[ -f "$STATE" ] && cur=$(cat "$STATE" 2>/dev/null)
+case "$cur" in ''|*[!0-9]*) cur=0;; esac
+[ "$cur" -le 4 ] 2>/dev/null || cur=0
+
+target_freq() {
+    lvl=$1; temp=$2
+    [ "$temp" -ge "$t4" ] && { echo 4; return; }
+    [ "$temp" -ge "$t3" ] && [ "$lvl" -lt 3 ] && { echo 3; return; }
+    [ "$temp" -ge "$t2" ] && [ "$lvl" -lt 2 ] && { echo 2; return; }
+    [ "$temp" -ge "$t1" ] && [ "$lvl" -lt 1 ] && { echo 1; return; }
+    while [ "$lvl" -gt 0 ]; do
+        case "$lvl" in
+            4) thr=$t4;; 3) thr=$t3;; 2) thr=$t2;; 1) thr=$t1;;
+        esac
+        [ "$temp" -le $((thr - hyst)) ] || break
+        lvl=$((lvl - 1))
+    done
+    echo "$lvl"
+}
+
+freq_of() {
+    case "$1" in
+        0) echo "$f_normal";; 1) echo "$f1";; 2) echo "$f2";; 3) echo "$f3";; 4) echo "$f4";;
+    esac
+}
+
+log "started interval=${interval}s hyst=${hyst}C"
+
+while :; do
+    temp=$(read_temp)
+    new=$(target_freq "$cur" "$temp")
+    if [ "$new" != "$cur" ]; then
+        cur=$new
+        echo "$cur" > "$STATE"
+        freq=$(freq_of "$cur")
+        echo "$freq" > "$VPATH/scaling_max_freq" 2>/dev/null
+        log "temp=${temp}C level=$cur max_freq=$freq"
+    fi
+    freq=$(freq_of "$cur")
+    zt=""
+    for z in $ZONE_LIST; do
+        v=$(cat "$z/temp" 2>/dev/null) || continue
+        zt="${zt}$((v / 1000)),"
+    done
+    echo "temp=$temp level=$cur freq=$freq zones=${zt%,}" > /tmp/cputemp.status
+    sleep "$interval"
+done
