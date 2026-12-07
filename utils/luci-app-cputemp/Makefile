@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-cputemp
 PKG_VERSION:=1.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)
 PKG_MAINTAINER:=xuxin1955
@@ -40,7 +40,17 @@ define Package/luci-app-cputemp/install
 	$(INSTALL_DIR) $(1)/usr/share/rpcd/acl.d
 	$(INSTALL_DATA) ./files/usr/share/rpcd/acl.d/luci-app-cputemp.json $(1)/usr/share/rpcd/acl.d/luci-app-cputemp.json
 	$(INSTALL_DIR) $(1)/www/luci-static/resources/view/status/include
-	$(INSTALL_DATA) ./htdocs/luci-static/resources/view/status/include/15_cputemp.js $(1)/www/luci-static/resources/view/status/include/15_cputemp.js
+	$(INSTALL_DATA) ./htdocs/luci-static/resources/view/status/include/15_cputemp_v2.js $(1)/www/luci-static/resources/view/status/include/15_cputemp_v2.js
+endef
+
+define Package/luci-app-cputemp/postinst
+#!/bin/sh
+[ -n "$${IPKG_INSTROOT}" ] || {
+	rm -f /www/luci-static/resources/view/status/include/15_cputemp.js
+	rm -f /tmp/luci-indexcache.*
+	rm -rf /tmp/luci-modulecache/
+	exit 0
+}
 endef
 
 $(eval $(call BuildPackage,luci-app-cputemp))

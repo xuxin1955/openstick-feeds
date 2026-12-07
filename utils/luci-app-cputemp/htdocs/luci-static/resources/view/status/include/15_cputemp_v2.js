@@ -96,7 +96,7 @@ return baseclass.extend({
 			this.tempVal.textContent = t + ' ℃';
 			this.tempVal.style.color = t >= 72 ? '#e74c3c' : (t >= 64 ? '#e67e22' : '#2c3e50');
 			this.levelVal.textContent = _('档位') + ' ' + lvl;
-			this.freqVal.textContent = (freq / 1000000).toFixed(2) + ' GHz';
+			this.freqVal.textContent = (freq / 1000000).toFixed(1) + ' GHz';
 			history.push({ t: t, f: freq / 1000000 });
 			if (history.length > 60) history.shift();
 		}

@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-simadmin
 PKG_VERSION:=1.2.5
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_LICENSE:=Proprietary
 PKG_MAINTAINER:=local
 
@@ -23,6 +23,8 @@ endef
 define Package/luci-app-simadmin/install
 	$(INSTALL_DIR) $(1)/opt/simadmin
 	$(CP) ./root/opt/simadmin/. $(1)/opt/simadmin/
+	$(INSTALL_BIN) ./root/opt/simadmin/simadmin $(1)/opt/simadmin/simadmin
+	$(INSTALL_BIN) ./root/opt/simadmin/start.sh $(1)/opt/simadmin/start.sh
 	$(INSTALL_DIR) $(1)/opt/simadmin/data
 	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_BIN) ./root/etc/init.d/simadmin $(1)/etc/init.d/simadmin
@@ -55,6 +57,7 @@ define Package/luci-app-simadmin/postinst
 	rm -f /tmp/luci-indexcache.*
 	rm -rf /tmp/luci-modulecache/
 	/etc/init.d/rpcd reload 2>/dev/null
+	chmod +x /opt/simadmin/simadmin /opt/simadmin/start.sh 2>/dev/null
 	/etc/init.d/simadmin-data enable
 	exit 0
 }
